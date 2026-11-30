@@ -8,7 +8,7 @@ import { linkWhatsApp, mascaraTelefone, telefoneBonito } from "../../lib/telefon
 import styles from "./Portaria.module.css";
 
 type Resultado =
-  | { resultado: "liberado"; nome: string; usadoEm: string; pedidoQuantidade: number }
+  | { resultado: "liberado"; numero: number; combo: boolean; nome: string; usadoEm: string; pedidoQuantidade: number }
   | { resultado: "ja_usado"; nome: string; usadoEm: string; usadoPor: string | null }
   | { resultado: "cancelado"; nome: string }
   | { resultado: "invalido" }
@@ -25,6 +25,7 @@ type Linha = {
   telefone: string | null;
   origem: string;
   token: string;
+  tipo?: string;
 };
 type Painel = { vendidos: number; entraram: number; pendentes: number; cancelados: number; lista: Linha[] };
 
@@ -235,7 +236,8 @@ export function PortariaPage() {
               <>
                 <h2 className={styles.resTitulo}>Entrada liberada</h2>
                 <p className={styles.resNome}>{resultado.nome}</p>
-                <p className={styles.resDetalhe}>Pago e válido · lido às {hora(resultado.usadoEm)}</p>
+                <p className={styles.resDetalhe}>Ingresso nº {resultado.numero} · Pago e válido · lido às {hora(resultado.usadoEm)}</p>
+                {resultado.combo && <p className={styles.resDetalhe}><strong>COMBO: receber 1 kg de alimento</strong></p>}
               </>
             )}
             {resultado.resultado === "ja_usado" && (
@@ -317,7 +319,7 @@ export function PortariaPage() {
         <div key={c.id} className={styles.linha}>
           <div className={styles.linhaTopo}>
             <div>
-              <p className={styles.nome}>{c.nome}</p>
+              <p className={styles.nome}>nº {c.id} · {c.nome}{c.tipo === "combo4" ? " · combo" : ""}</p>
               <p className={styles.sub}>
                 {c.email || "sem e-mail"}
                 {c.telefone ? ` · ${telefoneBonito(c.telefone)}` : ""}

@@ -54,5 +54,6 @@ export async function garantirSchemaConvites() {
       criado_em TIMESTAMPTZ NOT NULL DEFAULT now()
     );
     CREATE INDEX IF NOT EXISTS idx_convites_pedido ON convites (pedido_id);
+    ALTER TABLE convite_pedidos ADD COLUMN IF NOT EXISTS tipo VARCHAR(20) NOT NULL DEFAULT 'individual';
   `);
 }

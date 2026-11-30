@@ -44,6 +44,7 @@ router.get("/info", async (_req, res) => {
       local: EVENTO.local,
       descricao: EVENTO.descricao,
       precoCentavos: EVENTO.precoCentavos,
+      precoComboCentavos: EVENTO.precoComboCentavos,
       maxPorPedido: restantes === null ? EVENTO.maxPorPedido : Math.min(EVENTO.maxPorPedido, restantes),
       esgotado: restantes === 0,
     });
@@ -60,6 +61,11 @@ router.post("/checkout", limitar, async (req, res) => {
     const email = String(req.body?.email ?? "").trim().toLowerCase();
     const telefone = normalizarTelefone(req.body?.telefone);
     const quantidade = Number(req.body?.quantidade ?? 1);
+    const tipo = req.body?.tipo ?? "individual";
+    if (!["individual", "combo4"].includes(tipo)) return res.status(400).json({ erro: "Modalidade inválida." });
+    if (tipo === "combo4" && quantidade % EVENTO.pessoasCombo !== 0) {
+      return res.status(400).json({ erro: "No combo os ingressos vêm de quatro em quatro." });
+    }
 
     if (nome.length < 3) return res.status(400).json({ erro: "Informe seu nome completo." });
     if (!emailValido(email)) return res.status(400).json({ erro: "Informe um e-mail válido." });
@@ -71,9 +77,9 @@ router.post("/checkout", limitar, async (req, res) => {
       return res.status(409).json({ erro: "Os convites acabaram ou não há essa quantidade disponível." });
     }
 
-    const pedido = await criarPedido({ nome, email, telefone, quantidade });
+    const pedido = await criarPedido({ nome, email, telefone, quantidade, tipo });
     const preferencia = await criarPreferencia({
-      titulo: `Convite — ${EVENTO.nome}${quantidade > 1 ? ` (${quantidade}x)` : ""}`,
+      titulo: `${tipo === "combo4" ? "Combo 4 ingressos" : "Convite"} — ${EVENTO.nome}${quantidade > 1 ? ` (${quantidade}x)` : ""}`,
       precoCentavos: pedido.valor_centavos,
       email,
       urlFrontend: urlFrontend(),
@@ -116,9 +122,10 @@ router.get("/pedido/:token", async (req, res) => {
       nome: pedido.nome,
       quantidade: pedido.quantidade,
       valorCentavos: pedido.valor_centavos,
+      tipo: pedido.tipo,
       evento: { nome: EVENTO.nome, data: EVENTO.data, local: EVENTO.local },
       emailEnviado: Boolean(pedido.email_enviado_em),
-      convites: convites.map((c) => ({ codigo: c.codigo, nome: c.nome, status: c.status, usado: Boolean(c.usado_em) })),
+      convites: convites.map((c) => ({ numero: c.id, codigo: c.codigo, nome: c.nome, status: c.status, usado: Boolean(c.usado_em) })),
     });
   } catch (err) {
     res.status(500).json({ erro: "Erro ao carregar o convite.", detalhe: err.message });
@@ -165,11 +172,12 @@ router.get("/painel", exigirPortaria, async (req, res) => {
     );
     const q = String(req.query.q ?? "").trim();
     const lista = await query(
-      `SELECT c.id, c.codigo, c.nome, c.status, c.usado_em, c.usado_por, p.email, p.telefone, p.origem, p.token
+      `SELECT c.id, c.codigo, c.nome, c.status, c.usado_em, c.usado_por, p.email, p.telefone, p.origem, p.token, p.tipo
        FROM convites c JOIN convite_pedidos p ON p.id = c.pedido_id
        WHERE $1 = '' OR c.nome ILIKE '%' || $1 || '%' OR p.email ILIKE '%' || $1 || '%'
           OR p.telefone LIKE '%' || regexp_replace($1, '\\D', '', 'g') || '%' AND regexp_replace($1, '\\D', '', 'g') <> ''
           OR c.codigo = upper(regexp_replace($1, '[^A-Za-z0-9]', '', 'g'))
+          OR c.id::text = $1
        ORDER BY c.criado_em DESC LIMIT 200`,
       [q]
     );

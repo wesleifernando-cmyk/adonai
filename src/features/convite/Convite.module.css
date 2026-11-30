@@ -146,3 +146,9 @@ input.qtdNum {
   -moz-appearance: textfield;
 }
 input.qtdNum::-webkit-outer-spin-button, input.qtdNum::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+
+.modalidades { border: 1px solid var(--hairline); border-radius: var(--radius-sm); padding: 14px; margin: 0 0 14px; }
+.modalidades legend { padding: 0 6px; font-weight: 700; }
+.modalidades label { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; line-height: 1.5; }
+.modalidades input { width: auto; margin-top: 5px; accent-color: var(--ember); }
+.modalidades p { line-height: 1.5; color: var(--text-dim); }

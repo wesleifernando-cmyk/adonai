@@ -13,6 +13,7 @@ export type InfoEvento = {
   local: string;
   descricao: string;
   precoCentavos: number;
+  precoComboCentavos?: number;
   maxPorPedido: number;
   esgotado: boolean;
 };
@@ -28,6 +29,7 @@ export function ConvitePage() {
   const [email, setEmail] = useState("");
   const [telefone, setTelefone] = useState("");
   const [quantidade, setQuantidade] = useState(1);
+  const [tipo, setTipo] = useState<"individual" | "combo4">("individual");
   const [erro, setErro] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
 
@@ -54,7 +56,7 @@ export function ConvitePage() {
     try {
       const r = await apiFetch<{ initPoint: string; token: string }>("/convites/checkout", {
         method: "POST",
-        body: JSON.stringify({ nome, email, telefone, quantidade }),
+        body: JSON.stringify({ nome, email, telefone, quantidade, tipo }),
       });
       try {
         localStorage.setItem(CHAVE_PEDIDO, r.token);
@@ -69,14 +71,17 @@ export function ConvitePage() {
   }
 
   const max = info?.maxPorPedido ?? 1;
-  const total = (info?.precoCentavos ?? 0) * quantidade;
+  const precoCombo = info?.precoComboCentavos ?? 4000;
+  const combos = Math.max(1, Math.floor(quantidade / 4));
+  const maxCombos = Math.floor(max / 4);
+  const total = tipo === "combo4" ? combos * precoCombo : (info?.precoCentavos ?? 0) * quantidade;
 
   return (
     <div>
       <PageHeader
         eyebrow="Convite"
         title="Comprar convite"
-        lead={`${reais(info?.precoCentavos ?? 1500)} por convite. Escolha quantos quiser, pague e receba os QR Codes no seu e-mail.`}
+        lead="Ingresso individual por R$ 15 ou combo de 4 pessoas por R$ 10 cada, levando alimento."
       />
 
       {podeConferir && (
@@ -86,8 +91,8 @@ export function ConvitePage() {
       )}
 
       <img
-        src="/evento/que-nasca-em-nos.jpg"
-        alt="Que Nasça em Nós, Luau Especial de Natal. Save the date: 20 de dezembro."
+        src="/evento/que-nasca-em-nos-cartaz.jpg"
+        alt="Que Nasça em Nós, Luau Especial de Natal, 20 de dezembro às 16h30, Praça Antônio Naldi, 6, Quiririm."
         className={styles.arte}
       />
 
@@ -95,7 +100,7 @@ export function ConvitePage() {
         <ShareButton
           url={`${window.location.origin}/convite`}
           titulo="Que Nasça em Nós · Luau Especial de Natal"
-          texto="Que Nasça em Nós, Luau Especial de Natal da Missão Adonai, 20 de dezembro. Último grupo do ano, fim da novena de Natal, com participação especial do Sacrário. Compre seu convite:"
+          texto="Que Nasça em Nós, Luau Especial de Natal da Missão Adonai. Domingo, 20/12, às 16h30, Praça Antônio Naldi, 6, Quiririm. Teatro de Natal e show acústico com a banda Sacrare. Compre seu convite:"
         >
           Compartilhar este convite
         </ShareButton>
@@ -110,6 +115,11 @@ export function ConvitePage() {
           {info.descricao && <p className={styles.eventoDesc}>{info.descricao}</p>}
         </div>
       )}
+
+      <div className={styles.aviso}>
+        <p><strong>Idade:</strong> crianças a partir de 6 anos pagam ingresso.</p>
+        <p><strong>Combo de 4 pessoas:</strong> R$ 10 por pessoa, e cada uma leva 1 kg de alimento não perecível.</p>
+      </div>
 
       {pedidoAnterior && (
         <Link to={`/convite/${pedidoAnterior}`} className={styles.secundario} style={{ marginTop: 0, marginBottom: 16 }}>
@@ -127,7 +137,7 @@ export function ConvitePage() {
             <input id="c-nome" required autoComplete="name" value={nome} onChange={(e) => setNome(e.target.value)} />
           </div>
           <div className={styles.campo}>
-            <label htmlFor="c-email">E-mail (o convite chega aqui)</label>
+            <label htmlFor="c-email">E-mail</label>
             <input
               id="c-email"
               type="email"
@@ -152,7 +162,15 @@ export function ConvitePage() {
             />
           </div>
 
-          <div className={styles.campo}>
+          <fieldset className={styles.modalidades}>
+            <legend>Escolha a modalidade</legend>
+            <label><input type="radio" name="tipo" checked={tipo === "individual"} onChange={() => { setTipo("individual"); setQuantidade(1); }} /> Individual · {reais(info?.precoCentavos ?? 1500)} por pessoa</label>
+            <label><input type="radio" name="tipo" disabled={max < 4} checked={tipo === "combo4"} onChange={() => { setTipo("combo4"); setQuantidade(4); }} /> Combo de 4 pessoas · {reais(precoCombo)} (R$ 10 cada) + 1 kg de alimento por pessoa</label>
+            {max < 4 && <p>O combo precisa de quatro ingressos disponíveis.</p>}
+            {tipo === "combo4" && <p>Cada pessoa do combo deve levar 1 kg de alimento não perecível no dia do evento. Os alimentos ajudam a fazer o retiro e a famílias carentes.</p>}
+          </fieldset>
+
+          {tipo === "individual" && <div className={styles.campo}>
             <label>Quantos convites você quer? (até {max})</label>
             <div className={styles.qtd}>
               <button type="button" className={styles.qtdBotao} disabled={quantidade <= 1} onClick={() => setQuantidade(quantidade - 1)} aria-label="Menos um">
@@ -177,6 +195,22 @@ export function ConvitePage() {
             </div>
           </div>
 
+          }
+          {tipo === "combo4" && (
+            <div className={styles.campo}>
+              <label>Quantos combos? ({quantidade} pessoas)</label>
+              <div className={styles.qtd}>
+                <button type="button" className={styles.qtdBotao} disabled={combos <= 1} onClick={() => setQuantidade(quantidade - 4)} aria-label="Menos um combo">
+                  −
+                </button>
+                <span className={styles.qtdNum}>{combos}</span>
+                <button type="button" className={styles.qtdBotao} disabled={combos >= maxCombos} onClick={() => setQuantidade(quantidade + 4)} aria-label="Mais um combo">
+                  +
+                </button>
+              </div>
+            </div>
+          )}
+
           <div className={styles.total}>
             <span>Total</span>
             <span className={styles.totalValor}>{reais(total)}</span>
@@ -186,7 +220,7 @@ export function ConvitePage() {
             {enviando ? "Abrindo pagamento…" : "Pagar com Pix, crédito ou débito"}
           </button>
           <p className={styles.nota}>
-            O pagamento é feito no Mercado Pago. Assim que for aprovado, o QR Code aparece na tela e chega no seu e-mail.
+            O pagamento é feito no Mercado Pago. Assim que for aprovado, os QR Codes aparecem na tela; guarde o link para acessá-los novamente. O envio por e-mail depende da configuração do serviço.
             Cada QR Code vale uma única entrada.
           </p>
         </form>

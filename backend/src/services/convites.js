@@ -39,12 +39,12 @@ export async function convitesReservados() {
   return r.n;
 }
 
-export async function criarPedido({ nome, email, telefone, quantidade, origem = "mercadopago" }) {
+export async function criarPedido({ nome, email, telefone, quantidade, origem = "mercadopago", tipo = "individual" }) {
   const token = crypto.randomBytes(16).toString("hex");
   const [pedido] = await query(
-    `INSERT INTO convite_pedidos (token, nome, email, telefone, quantidade, valor_centavos, origem)
-     VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
-    [token, nome, email, telefone, quantidade, EVENTO.precoCentavos * quantidade, origem]
+    `INSERT INTO convite_pedidos (token, nome, email, telefone, quantidade, valor_centavos, origem, tipo)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING *`,
+    [token, nome, email, telefone, quantidade, tipo === "combo4" ? (quantidade / EVENTO.pessoasCombo) * EVENTO.precoComboCentavos : EVENTO.precoCentavos * quantidade, origem, tipo]
   );
   return pedido;
 }
@@ -139,14 +139,14 @@ export async function validarConvite(codigoBruto, quem) {
     [codigo, quem]
   );
   if (liberado) {
-    const [p] = await query(`SELECT quantidade FROM convite_pedidos WHERE id = $1`, [liberado.pedido_id]);
-    return { resultado: "liberado", nome: liberado.nome, usadoEm: liberado.usado_em, pedidoQuantidade: p?.quantidade ?? 1 };
+    const [p] = await query(`SELECT quantidade, tipo FROM convite_pedidos WHERE id = $1`, [liberado.pedido_id]);
+    return { resultado: "liberado", numero: liberado.id, combo: p?.tipo === "combo4", nome: liberado.nome, usadoEm: liberado.usado_em, pedidoQuantidade: p?.quantidade ?? 1 };
   }
 
-  const [existente] = await query(`SELECT nome, status, usado_em, usado_por FROM convites WHERE codigo = $1`, [codigo]);
+  const [existente] = await query(`SELECT id, nome, status, usado_em, usado_por FROM convites WHERE codigo = $1`, [codigo]);
   if (!existente) return { resultado: "invalido" };
-  if (existente.status === "cancelado") return { resultado: "cancelado", nome: existente.nome };
-  return { resultado: "ja_usado", nome: existente.nome, usadoEm: existente.usado_em, usadoPor: existente.usado_por };
+  if (existente.status === "cancelado") return { resultado: "cancelado", numero: existente.id, nome: existente.nome };
+  return { resultado: "ja_usado", numero: existente.id, nome: existente.nome, usadoEm: existente.usado_em, usadoPor: existente.usado_por };
 }
 
 function htmlEmail(pedido, convites) {
@@ -155,7 +155,7 @@ function htmlEmail(pedido, convites) {
     .map(
       (c) => `
       <div style="margin:20px 0;padding:18px;border:1px solid #e3d9c8;border-radius:14px;text-align:center;background:#fff">
-        <p style="margin:0 0 10px;font-weight:700;font-size:16px">${escapar(c.nome)}</p>
+        <p style="margin:0 0 10px;font-weight:700;font-size:16px">Ingresso nº ${c.id} — ${escapar(c.nome)}</p>
         <img src="${urlBackend()}/convites/qr/${c.codigo}.png" width="220" height="220" alt="QR Code do convite" style="display:block;margin:0 auto" />
         <p style="margin:10px 0 0;font-family:Menlo,monospace;font-size:13px;letter-spacing:1px;color:#555">${formatarCodigo(c.codigo)}</p>
       </div>`
@@ -170,6 +170,9 @@ function htmlEmail(pedido, convites) {
         <p style="margin:4px 0 0">📅 ${escapar(EVENTO.data)}</p>
         <p style="margin:2px 0 0">📍 ${escapar(EVENTO.local)}</p>
       </div>
+      <p><strong>Informações:</strong> crianças a partir de 6 anos pagam ingresso.</p>
+      ${pedido.tipo === "combo4" ? `<p style="padding:12px;border:2px solid #591b22;border-radius:10px"><strong>Combo:</strong> cada pessoa deve levar 1 kg de alimento não perecível no dia do evento. Os alimentos ajudam a fazer o retiro e a famílias carentes.</p>` : ""}
+      <img src="${urlFrontend()}/evento/ingresso-natal.jpg" alt="Ingresso Que Nasça em Nós" style="display:block;width:100%;height:auto;margin:18px auto" />
       ${blocos}
       <p style="margin:18px 0 6px"><strong>Na entrada:</strong> mostre o QR Code acima. Cada QR Code vale <strong>uma única entrada</strong> e só pode ser lido uma vez, então não compartilhe a imagem com quem não vai usar.</p>
       <p style="margin:0 0 18px"><a href="${link}" style="color:#b3470f;font-weight:700">Abrir meu convite no celular</a> (guarde esse link).</p>
@@ -188,7 +191,9 @@ export async function enviarConvitePorEmail(pedidoId) {
     html: htmlEmail(pedido, convites),
     texto:
       `Seu convite está confirmado.\n${EVENTO.nome}\n${EVENTO.data}\n${EVENTO.local}\n\n` +
-      convites.map((c) => `${c.nome}: ${formatarCodigo(c.codigo)}`).join("\n") +
+      convites.map((c) => `Ingresso nº ${c.id} — ${c.nome}: ${formatarCodigo(c.codigo)}`).join("\n") +
+      "\nCrianças a partir de 6 anos pagam ingresso.\n" +
+      (pedido.tipo === "combo4" ? "Combo: cada pessoa deve levar 1 kg de alimento não perecível no dia do evento. Os alimentos ajudam a fazer o retiro e a famílias carentes.\n" : "") +
       `\n\nAbra o QR Code no celular: ${link}\nCada QR Code vale uma única entrada.`,
   });
   if (resultado.enviado) await query(`UPDATE convite_pedidos SET email_enviado_em = now() WHERE id = $1`, [pedido.id]);

@@ -104,7 +104,7 @@ export function HojePage() {
             <BrandLogo width={230} />
           </div>
           <img
-            src="/evento/que-nasca-em-nos.jpg"
+            src="/evento/que-nasca-em-nos-cartaz.jpg"
             alt="Que Nasça em Nós, Luau Especial de Natal. 20 de dezembro."
             className={styles.destaqueImg}
           />
@@ -112,9 +112,11 @@ export function HojePage() {
             <p className="eyebrow">Evento · 20 de dezembro</p>
             <h3 className={styles.destaqueTitulo}>Que Nasça em Nós</h3>
             <p className={styles.miniText}>
-              Último grupo do ano, fim da novena de Natal, com participação especial do Sacrário.
+              Domingo, às 16h30, na Praça Antônio Naldi, 6, Quiririm. Último grupo do ano, com teatro de
+              Natal e show acústico da banda Sacrare.
             </p>
             <span className={styles.botaoIngresso}>Comprar convite · R$ 15</span>
+            <p className={styles.miniText}>Combo 4 pessoas: R$ 10 cada + 1 kg de alimento.</p>
           </div>
         </Link>
         <div className={styles.eventoCompartilhar}>
@@ -122,7 +124,7 @@ export function HojePage() {
             variante="pequeno"
             url={`${window.location.origin}/convite`}
             titulo="Que Nasça em Nós · Luau Especial de Natal"
-            texto="Que Nasça em Nós, Luau Especial de Natal da Missão Adonai, 20 de dezembro. Último grupo do ano, fim da novena de Natal, com participação especial do Sacrário. Compre seu convite:"
+            texto="Que Nasça em Nós, Luau Especial de Natal da Missão Adonai. Domingo, 20/12, às 16h30, Praça Antônio Naldi, 6, Quiririm. Teatro de Natal e show acústico com a banda Sacrare. Compre seu convite:"
           >
             Compartilhar
           </ShareButton>
