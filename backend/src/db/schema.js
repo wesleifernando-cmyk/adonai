@@ -55,5 +55,13 @@ export async function garantirSchemaConvites() {
     );
     CREATE INDEX IF NOT EXISTS idx_convites_pedido ON convites (pedido_id);
     ALTER TABLE convite_pedidos ADD COLUMN IF NOT EXISTS tipo VARCHAR(20) NOT NULL DEFAULT 'individual';
+    CREATE TABLE IF NOT EXISTS convite_vendedores (
+      id SERIAL PRIMARY KEY,
+      usuario_id INTEGER UNIQUE NOT NULL REFERENCES usuarios(id),
+      codigo VARCHAR(32) UNIQUE NOT NULL,
+      criado_em TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
+    ALTER TABLE convite_pedidos ADD COLUMN IF NOT EXISTS vendedor_id INTEGER REFERENCES convite_vendedores(id);
+    CREATE INDEX IF NOT EXISTS idx_convite_pedidos_vendedor ON convite_pedidos(vendedor_id);
   `);
 }

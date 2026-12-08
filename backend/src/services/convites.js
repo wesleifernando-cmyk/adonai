@@ -39,12 +39,12 @@ export async function convitesReservados() {
   return r.n;
 }
 
-export async function criarPedido({ nome, email, telefone, quantidade, origem = "mercadopago", tipo = "individual" }) {
+export async function criarPedido({ nome, email, telefone, quantidade, origem = "mercadopago", tipo = "individual", vendedorId = null }) {
   const token = crypto.randomBytes(16).toString("hex");
   const [pedido] = await query(
-    `INSERT INTO convite_pedidos (token, nome, email, telefone, quantidade, valor_centavos, origem, tipo)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING *`,
-    [token, nome, email, telefone, quantidade, tipo === "combo4" ? (quantidade / EVENTO.pessoasCombo) * EVENTO.precoComboCentavos : EVENTO.precoCentavos * quantidade, origem, tipo]
+    `INSERT INTO convite_pedidos (token, nome, email, telefone, quantidade, valor_centavos, origem, tipo, vendedor_id)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING *`,
+    [token, nome, email, telefone, quantidade, tipo === "combo4" ? (quantidade / EVENTO.pessoasCombo) * EVENTO.precoComboCentavos : EVENTO.precoCentavos * quantidade, origem, tipo, vendedorId]
   );
   return pedido;
 }
@@ -171,7 +171,7 @@ function htmlEmail(pedido, convites) {
         <p style="margin:2px 0 0">📍 ${escapar(EVENTO.local)}</p>
       </div>
       <p><strong>Informações:</strong> crianças a partir de 6 anos pagam ingresso.</p>
-      ${pedido.tipo === "combo4" ? `<p style="padding:12px;border:2px solid #591b22;border-radius:10px"><strong>Combo:</strong> cada pessoa deve levar 1 kg de alimento não perecível no dia do evento. Os alimentos ajudam a fazer o retiro e a famílias carentes.</p>` : ""}
+      ${pedido.tipo === "combo4" ? `<p style="padding:12px;border:2px solid #591b22;border-radius:10px"><strong>Combo:</strong> quem puder pode levar 1 kg de alimento não perecível por pessoa no dia do evento. A doação é voluntária e não impede a entrada.</p>` : ""}
       <img src="${urlFrontend()}/evento/ingresso-natal.jpg" alt="Ingresso Que Nasça em Nós" style="display:block;width:100%;height:auto;margin:18px auto" />
       ${blocos}
       <p style="margin:18px 0 6px"><strong>Na entrada:</strong> mostre o QR Code acima. Cada QR Code vale <strong>uma única entrada</strong> e só pode ser lido uma vez, então não compartilhe a imagem com quem não vai usar.</p>
@@ -193,7 +193,7 @@ export async function enviarConvitePorEmail(pedidoId) {
       `Seu convite está confirmado.\n${EVENTO.nome}\n${EVENTO.data}\n${EVENTO.local}\n\n` +
       convites.map((c) => `Ingresso nº ${c.id} — ${c.nome}: ${formatarCodigo(c.codigo)}`).join("\n") +
       "\nCrianças a partir de 6 anos pagam ingresso.\n" +
-      (pedido.tipo === "combo4" ? "Combo: cada pessoa deve levar 1 kg de alimento não perecível no dia do evento. Os alimentos ajudam a fazer o retiro e a famílias carentes.\n" : "") +
+      (pedido.tipo === "combo4" ? "Combo: quem puder pode levar 1 kg de alimento não perecível por pessoa no dia do evento. A doação é voluntária e não impede a entrada.\n" : "") +
       `\n\nAbra o QR Code no celular: ${link}\nCada QR Code vale uma única entrada.`,
   });
   if (resultado.enviado) await query(`UPDATE convite_pedidos SET email_enviado_em = now() WHERE id = $1`, [pedido.id]);

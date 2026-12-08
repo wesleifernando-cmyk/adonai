@@ -142,7 +142,7 @@ export function ConviteIngressoPage() {
             {pedido.emailEnviado ? " Também enviamos para o seu e-mail." : ""}
           </p>
           <p className={styles.aviso}><strong>Informações:</strong> crianças a partir de 6 anos pagam ingresso.</p>
-          {pedido.tipo === "combo4" && <p className={styles.aviso}><strong>Combo:</strong> cada pessoa deve levar 1 kg de alimento não perecível no dia do evento. Os alimentos ajudam a fazer o retiro e a famílias carentes.</p>}
+          {pedido.tipo === "combo4" && <p className={styles.aviso}><strong>Combo:</strong> quem puder pode levar 1 kg de alimento não perecível por pessoa no dia do evento. A doação é voluntária e não impede a entrada.</p>}
           {pedido.convites.map((c) => (
             <CartaoConvite key={c.codigo} convite={c} />
           ))}

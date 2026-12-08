@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Navigate } from "react-router-dom";
 import { PageHeader } from "../../components/ui/PageHeader";
 import { useAuth } from "../../lib/auth/AuthContext";
@@ -42,6 +42,8 @@ export function PerfilPage() {
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [ok, setOk] = useState(false);
+  const [linkVendas, setLinkVendas] = useState<string | null>(null);
+  useEffect(() => { apiFetch<{ link: string | null }>("/convites/meu-link").then(r => setLinkVendas(r.link)).catch(() => setLinkVendas(null)); }, []);
 
   if (!usuario) return <Navigate to="/entrar" state={{ de: "/perfil" }} replace />;
 
@@ -90,6 +92,7 @@ export function PerfilPage() {
     <div>
       <PageHeader eyebrow="Sua conta" title="Meu perfil" />
 
+      {linkVendas && <section><h2>Meu link de ingressos</h2><p>Compartilhe este link para registrar suas vendas.</p><p><a href={linkVendas}>{linkVendas}</a></p><button type="button" onClick={() => navigator.clipboard.writeText(linkVendas)}>Copiar link</button></section>}
       <form onSubmit={salvar}>
         <div className={styles.foto}>
           {fotoAtual ? (

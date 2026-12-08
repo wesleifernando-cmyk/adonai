@@ -32,6 +32,10 @@ export function ConvitePage() {
   const [tipo, setTipo] = useState<"individual" | "combo4">("individual");
   const [erro, setErro] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
+  const [vendedor, setVendedor] = useState("");
+  const [nomeVendedor, setNomeVendedor] = useState("");
+  const [indicacaoPendente, setIndicacaoPendente] = useState(() => Boolean(new URLSearchParams(window.location.search).get("v")));
+  const [indicacaoInvalida, setIndicacaoInvalida] = useState(false);
 
   let pedidoAnterior: string | null = null;
   try {
@@ -39,6 +43,15 @@ export function ConvitePage() {
   } catch {
     /* sem armazenamento */
   }
+
+  useEffect(() => {
+    const codigo = new URLSearchParams(window.location.search).get("v") || "";
+    if (!codigo) return;
+    apiFetch<{ nome: string }>(`/convites/indicacao/${encodeURIComponent(codigo)}`)
+      .then((v) => { setVendedor(codigo); setNomeVendedor(v.nome); })
+      .catch(() => { setIndicacaoInvalida(true); setErro("Não foi possível verificar a indicação. Confira a conexão ou peça um novo link ao servo."); })
+      .finally(() => setIndicacaoPendente(false));
+  }, []);
 
   useEffect(() => {
     apiFetch<InfoEvento>("/convites/info")
@@ -49,6 +62,7 @@ export function ConvitePage() {
   async function pagar(e: React.FormEvent) {
     e.preventDefault();
     setErro(null);
+    if (indicacaoPendente || indicacaoInvalida) return setErro("Não foi possível verificar o link de indicação. Confira a conexão ou peça um novo link ao servo.");
     if (nome.trim().length < 3) return setErro("Informe seu nome completo.");
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return setErro("Informe um e-mail válido.");
     if (!telefoneValido(telefone)) return setErro("Informe seu WhatsApp com DDD, por exemplo: (11) 91234-5678.");
@@ -56,7 +70,7 @@ export function ConvitePage() {
     try {
       const r = await apiFetch<{ initPoint: string; token: string }>("/convites/checkout", {
         method: "POST",
-        body: JSON.stringify({ nome, email, telefone, quantidade, tipo }),
+        body: JSON.stringify({ nome, email, telefone, quantidade, tipo, vendedor }),
       });
       try {
         localStorage.setItem(CHAVE_PEDIDO, r.token);
@@ -81,7 +95,7 @@ export function ConvitePage() {
       <PageHeader
         eyebrow="Convite"
         title="Comprar convite"
-        lead="Ingresso individual por R$ 15 ou combo de 4 pessoas por R$ 10 cada, levando alimento."
+        lead="Ingresso individual por R$ 15 ou combo de 4 pessoas por R$ 10 cada."
       />
 
       {podeConferir && (
@@ -106,6 +120,8 @@ export function ConvitePage() {
         </ShareButton>
       </div>
 
+      {nomeVendedor && <p className={styles.aviso}>Indicação de {nomeVendedor}</p>}
+
       {info && (
         <div className={styles.evento}>
           <p className="eyebrow">Evento</p>
@@ -118,7 +134,7 @@ export function ConvitePage() {
 
       <div className={styles.aviso}>
         <p><strong>Idade:</strong> crianças a partir de 6 anos pagam ingresso.</p>
-        <p><strong>Combo de 4 pessoas:</strong> R$ 10 por pessoa, e cada uma leva 1 kg de alimento não perecível.</p>
+        <p><strong>Combo de 4 pessoas:</strong> R$ 10 por pessoa. Quem puder pode levar 1 kg de alimento não perecível para doação.</p>
       </div>
 
       {pedidoAnterior && (
@@ -165,9 +181,9 @@ export function ConvitePage() {
           <fieldset className={styles.modalidades}>
             <legend>Escolha a modalidade</legend>
             <label><input type="radio" name="tipo" checked={tipo === "individual"} onChange={() => { setTipo("individual"); setQuantidade(1); }} /> Individual · {reais(info?.precoCentavos ?? 1500)} por pessoa</label>
-            <label><input type="radio" name="tipo" disabled={max < 4} checked={tipo === "combo4"} onChange={() => { setTipo("combo4"); setQuantidade(4); }} /> Combo de 4 pessoas · {reais(precoCombo)} (R$ 10 cada) + 1 kg de alimento por pessoa</label>
+            <label><input type="radio" name="tipo" disabled={max < 4} checked={tipo === "combo4"} onChange={() => { setTipo("combo4"); setQuantidade(4); }} /> Combo de 4 pessoas · {reais(precoCombo)} (R$ 10 cada)</label>
             {max < 4 && <p>O combo precisa de quatro ingressos disponíveis.</p>}
-            {tipo === "combo4" && <p>Cada pessoa do combo deve levar 1 kg de alimento não perecível no dia do evento. Os alimentos ajudam a fazer o retiro e a famílias carentes.</p>}
+            {tipo === "combo4" && <p>Quem puder pode levar 1 kg de alimento não perecível por pessoa no dia do evento. A doação é voluntária e não impede a entrada.</p>}
           </fieldset>
 
           {tipo === "individual" && <div className={styles.campo}>
@@ -216,7 +232,7 @@ export function ConvitePage() {
             <span className={styles.totalValor}>{reais(total)}</span>
           </div>
 
-          <button className={styles.enviar} type="submit" disabled={enviando || !info}>
+          <button className={styles.enviar} type="submit" disabled={enviando || !info || indicacaoPendente || indicacaoInvalida}>
             {enviando ? "Abrindo pagamento…" : "Pagar com Pix, crédito ou débito"}
           </button>
           <p className={styles.nota}>

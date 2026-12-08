@@ -26,8 +26,9 @@ type Linha = {
   origem: string;
   token: string;
   tipo?: string;
+  email_enviado_em: string | null;
 };
-type Painel = { vendidos: number; entraram: number; pendentes: number; cancelados: number; lista: Linha[] };
+type Painel = { vendidos: number; entraram: number; pendentes: number; cancelados: number; lista: Linha[]; receitaEstimada?: { individuais: number; combo: number; manuais: number; totalCentavos: number } };
 
 const hora = (iso: string) => new Date(iso).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
 const dataHora = (iso: string) =>
@@ -53,6 +54,22 @@ export function PortariaPage() {
   const [manual, setManual] = useState("");
   const { isAdmin } = useAuth();
   const [emitido, setEmitido] = useState<string | null>(null);
+  const [ranking, setRanking] = useState<{ ranking: { nome: string; ingressos: number; link: string }[]; semIndicacao: number } | null>(null);
+  const [emailServo, setEmailServo] = useState("");
+  const [erroServo, setErroServo] = useState("");
+  const [linkServo, setLinkServo] = useState("");
+  const [envioEmail, setEnvioEmail] = useState("");
+  const carregarRanking = useCallback(async () => {
+    try { setRanking(await apiFetch("/convites/vendedores")); } catch { setRanking(null); }
+  }, []);
+  useEffect(() => { carregarRanking(); }, [carregarRanking]);
+  async function cadastrarServo(e: React.FormEvent) {
+    e.preventDefault(); setErroServo(""); setLinkServo("");
+    try {
+      const r = await apiFetch<{ nome: string; link: string }>("/convites/vendedores", { method: "POST", body: JSON.stringify({ email: emailServo }) });
+      setLinkServo(`${r.nome}: ${r.link}`); setEmailServo(""); carregarRanking();
+    } catch (e) { setErroServo(e instanceof Error ? e.message : "Não foi possível criar o link."); }
+  }
 
   const carregarPainel = useCallback(async (q = "") => {
     try {
@@ -183,6 +200,15 @@ export function PortariaPage() {
     }
   }
 
+  async function reenviarEmail(token: string) {
+    setEnvioEmail("");
+    try {
+      const r = await apiFetch<{ enviado: boolean; motivo?: string }>(`/convites/pedido/${token}/reenviar`, { method: "POST" });
+      setEnvioEmail(r.enviado ? "E-mail enviado pelo serviço." : "O e-mail não foi enviado. Verifique a configuração do serviço de e-mail.");
+      carregarPainel(buscaRef.current);
+    } catch (e) { setEnvioEmail(e instanceof Error ? e.message : "Não foi possível enviar o e-mail."); }
+  }
+
   const faltam = painel ? painel.vendidos - painel.entraram : 0;
 
   return (
@@ -206,6 +232,25 @@ export function PortariaPage() {
           <p className={styles.statLabel}>Faltam</p>
         </div>
       </div>
+
+      {painel?.receitaEstimada && (
+        <section className={styles.receita} aria-label="Valor estimado dos ingressos">
+          <h2>Valor líquido estimado</h2>
+          <p className={styles.receitaTotal}>{(painel.receitaEstimada.totalCentavos / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</p>
+          <p>{painel.receitaEstimada.individuais} ingresso(s) individual(is) × R$ 14,70</p>
+          <p>{painel.receitaEstimada.combo} ingresso(s) de combo × R$ 9,50</p>
+          <p>Estimativa para pedidos pagos pelo site. Confira o valor recebido no Mercado Pago.</p>
+          {painel.receitaEstimada.manuais > 0 && <p>{painel.receitaEstimada.manuais} ingresso(s) emitido(s) manualmente não estão no valor, pois podem ser cortesia ou Pix direto.</p>}
+        </section>
+      )}
+
+      <section className={styles.receita}>
+        <h2>Vendas por servo</h2>
+        <p>Conta somente ingressos de pedidos pagos e válidos. Vendas anteriores sem indicação não são atribuídas automaticamente.</p>
+        {ranking?.ranking.map((v) => <div key={v.link}><strong>{v.nome}: {v.ingressos} ingresso(s)</strong><br /><a href={v.link}>{v.link}</a></div>)}
+        {ranking && <p>Sem indicação: {ranking.semIndicacao} ingresso(s)</p>}
+        {isAdmin && <form onSubmit={cadastrarServo}><label htmlFor="emailServo">E-mail cadastrado do servo</label><input id="emailServo" className={styles.input} type="email" value={emailServo} onChange={e => setEmailServo(e.target.value)} required /><button className={styles.botao} type="submit">Criar ou consultar link</button>{erroServo && <p className={styles.erro}>{erroServo}</p>}{linkServo && <p>{linkServo}</p>}</form>}
+      </section>
 
       {erro && <p className={styles.erro}>{erro}</p>}
 
@@ -237,7 +282,7 @@ export function PortariaPage() {
                 <h2 className={styles.resTitulo}>Entrada liberada</h2>
                 <p className={styles.resNome}>{resultado.nome}</p>
                 <p className={styles.resDetalhe}>Ingresso nº {resultado.numero} · Pago e válido · lido às {hora(resultado.usadoEm)}</p>
-                {resultado.combo && <p className={styles.resDetalhe}><strong>COMBO: receber 1 kg de alimento</strong></p>}
+                {resultado.combo && <p className={styles.resDetalhe}><strong>COMBO: doação de alimento voluntária</strong></p>}
               </>
             )}
             {resultado.resultado === "ja_usado" && (
@@ -306,6 +351,7 @@ export function PortariaPage() {
       </form>
 
       <h2 className={styles.secao}>Convidados</h2>
+      {envioEmail && <p role="status">{envioEmail}</p>}
       <input
         type="search"
         className={styles.input}
@@ -324,6 +370,7 @@ export function PortariaPage() {
                 {c.email || "sem e-mail"}
                 {c.telefone ? ` · ${telefoneBonito(c.telefone)}` : ""}
                 {c.origem === "manual" ? " · emitido manualmente" : ""}
+                {c.email ? (c.email_enviado_em ? " · e-mail enviado" : " · e-mail não confirmado") : ""}
               </p>
             </div>
             <span
@@ -344,6 +391,9 @@ export function PortariaPage() {
               >
                 Liberar entrada sem QR
               </button>
+            )}
+            {isAdmin && c.email && c.status === "valido" && (
+              <button type="button" className={`${styles.botao} ${styles.botaoPeq}`} onClick={() => reenviarEmail(c.token)}>Reenviar ingresso por e-mail</button>
             )}
             {c.telefone && (
               <a className={styles.whats} href={linkWhatsApp(c.telefone)} target="_blank" rel="noopener noreferrer">
